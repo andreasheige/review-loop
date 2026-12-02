@@ -19,6 +19,7 @@
     },
     "accepted_at": {"type": "string", "format": "date-time"},
     "tty": {"const": true},
+    "batch": {"const": true, "description": "Ticked in the `accept --pick` checklist (one reason for the round) rather than accepted one by one."},
     "patch_id": {"type": "string", "pattern": "^[0-9a-f]{40}$", "description": "Informational only; the accept is not scoped to it."}
   },
   "allOf": [
