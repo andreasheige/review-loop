@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from review_loop import accept, scan  # noqa: E402 - needs the sys.path entry above
+from review_loop import accept, pick, scan  # noqa: E402 - needs the sys.path entry above
 from tests.test_eot import RepoCase  # noqa: E402
 from tests.test_scan import canary  # noqa: E402
 
@@ -237,6 +237,90 @@ class PolicyTest(RepoCase):
         code, err = self.accept(fid, "--rule-class", "secret", "--reason", "reviewed by hand", "--expires", soon)
         self.assertEqual(code, 3)
         self.assertIn("is control-weakening, not secret", err)
+
+    # ---------------------------------------------------------------- accept --pick (checklist)
+
+    def pick(self, *keys_per_round, answers=(), confirm=True, extra=()):
+        """Run the checklist with scripted keys per round; returns (code, stderr, the lists each round showed)."""
+        rounds, answers = [], list(answers)
+        def ui(state):
+            if len(rounds) >= len(keys_per_round):
+                raise AssertionError("checklist shown more times than scripted")
+            rounds.append([f["id"] for f in state.items])
+            for k in keys_per_round[len(rounds) - 1]:
+                result = state.key(k)
+                if result:
+                    return result
+            return "quit"
+        out, err, cwd = io.StringIO(), io.StringIO(), os.getcwd()
+        with redirect_stdout(out), redirect_stderr(err):
+            os.chdir(self.repo)
+            try:
+                code = pick.main(["--pick", "--base", self.base, *extra], ui=ui, ask=lambda q: answers.pop(0),
+                                 confirm=lambda q: confirm)
+            finally:
+                os.chdir(cwd)
+        return code, err.getvalue(), rounds
+
+    def plant_three(self):
+        for rule in ("agent-config", "git-hooks", "suppression"):
+            path, text = PLANTED[rule]
+            self.write(path, text)
+        self.commit("chore: three")
+        return {r: f["id"] for r, f in self.rules(self.scan()).items()}
+
+    def test_pick_all_accepts_every_open_finding_in_one_sitting(self):
+        ids = self.plant_three()
+        code, _, rounds = self.pick(["a", "\n"], answers=["reviewed by hand, all three", ""])
+        self.assertEqual(code, 0)
+        self.assertEqual(sorted(rounds[0]), sorted(ids.values()))
+        self.assertEqual(self.scan()["exit_code"], 0)
+        rows = [json.loads(ln) for ln in accept.store(str(self.repo)).read_text().splitlines()]
+        self.assertTrue(all(r["tty"] and r["batch"] and r["expires"] for r in rows), "default expiry applied")
+
+    def test_pick_lists_what_was_left_unticked_again(self):
+        ids = self.plant_three()
+        code, _, rounds = self.pick([" ", "\n"], ["q"], extra=("--reason", "reviewed by hand, one of them"),
+                                    answers=[""])
+        self.assertEqual(code, 0, "one accepted, then quit")
+        self.assertEqual(len(rounds[1]), 2)
+        self.assertNotIn(rounds[0][0], rounds[1])
+        self.assertEqual(self.scan()["exit_code"], 2, "two still open")
+
+    def test_pick_without_a_terminal_or_a_yes_accepts_nothing(self):
+        self.plant_three()
+        def no_tty(state):
+            raise OSError("no /dev/tty")
+        err = io.StringIO()
+        with redirect_stderr(err), redirect_stdout(io.StringIO()):
+            cwd = os.getcwd()
+            os.chdir(self.repo)
+            try:
+                code = pick.main(["--pick", "--base", self.base], ui=no_tty)
+            finally:
+                os.chdir(cwd)
+        self.assertEqual((code, "human at the terminal" in err.getvalue()), (3, True))
+        code, err, _ = self.pick(["a", "\n"], answers=["reviewed by hand, all three", ""], confirm=False)
+        self.assertEqual(code, 3)
+        self.assertFalse(accept.store(str(self.repo)).exists())
+        self.assertEqual(self.scan()["exit_code"], 2)
+
+    def test_pick_refuses_a_short_reason_and_shows_the_list_again(self):
+        self.plant_three()
+        code, err, rounds = self.pick(["a", "\n"], ["q"], answers=["ok"])
+        self.assertEqual((code, len(rounds)), (1, 2))
+        self.assertIn("reason too short", err)
+        self.assertEqual(self.scan()["exit_code"], 2)
+
+    def test_pick_group_key_ticks_only_the_group_under_the_cursor(self):
+        state = pick.Checklist([
+            {"id": i, "title": t, "rule_class": "control-weakening", "status": "needs_human",
+             "sites": [{"path": f"{i}.ts", "start_line": 1}]}
+            for i, t in (("a1", "Assertion removed"), ("a2", "Assertion removed"), ("s1", "Suppression added"))])
+        state.key("g")
+        self.assertEqual(state.ticked, {"a1", "a2"})
+        state.key("g")
+        self.assertEqual(state.ticked, set(), "g again unticks the group")
 
     def test_accepting_a_config_change_does_not_cover_a_later_rewrite(self):
         fid = self.planted()

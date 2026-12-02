@@ -1,6 +1,7 @@
 """review-loop accept: a human's override of one finding, per (finding id, rule_class), never per patch-id.
 
 usage: review-loop accept <finding-id> --reason TEXT [--expires YYYY-MM-DD] [--rule-class CLASS] [--base REF]
+       review-loop accept --pick [--reason TEXT] [--expires YYYY-MM-DD] [--base REF]   (checklist, see pick.py)
 
 The finding must exist (newest eot/recheck record, else a policy scan of merge-base(base, HEAD)..HEAD) and its rule
 class must match; the terminal prompt shows its status, place and title.
@@ -87,6 +88,13 @@ def lookup(repo: str, finding_id: str, base_ref: str | None = None) -> dict | No
     return next((f for f in live["findings"] if f["id"] == finding_id), None)
 
 
+def append(repo: str, rows: list[dict]) -> None:
+    path = store(repo)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as fh:
+        fh.writelines(json.dumps(row) + "\n" for row in rows)
+
+
 def command(f: dict) -> str:
     """The exact command a human runs to accept a finding (printed for headless harnesses)."""
     rc = f.get("rule_class") or "review"
@@ -97,6 +105,10 @@ def command(f: dict) -> str:
 def main(argv: list[str], confirm=None) -> int:
     from .stats import confirm_on_tty  # one TTY prompt for labels and accepts
 
+    if "--pick" in argv:  # the checklist: many findings, one sitting
+        from . import pick
+
+        return pick.main(argv, confirm=confirm)
     ap = scan.Parser(prog="review-loop accept", description=__doc__.splitlines()[0])
     ap.add_argument("finding_id")
     ap.add_argument("--reason", required=True)
@@ -140,10 +152,7 @@ def main(argv: list[str], confirm=None) -> int:
     row = {"finding_id": a.finding_id, "rule_class": rc, "reason": a.reason.strip(), "expires": a.expires,
            "accepted_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tty": True}
     try:
-        path = store(".")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "a") as fh:
-            fh.write(json.dumps(row) + "\n")
+        append(".", [row])
     except (OSError, GitError) as e:
         return refuse(str(e))
     print(json.dumps(row))

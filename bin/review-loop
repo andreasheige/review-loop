@@ -12,6 +12,7 @@
        review-loop land <pr>   (merge a PR only if it is risk:low, reviewed clean and green; else refuse)
        review-loop gate <remote> [<url>] [--block]   (pre-push ref lines on stdin)
        review-loop accept <finding-id> --reason TEXT [--expires YYYY-MM-DD] [--rule-class CLASS]   (needs a terminal)
+       review-loop accept --pick [--reason TEXT] [--expires YYYY-MM-DD]   (checklist of open findings, needs a terminal)
        review-loop worker --harness claude|codex --role find|verify --model M --input FILE [--repo DIR] [--rev REV]"""
 import os
 import sys
