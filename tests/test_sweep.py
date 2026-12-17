@@ -179,6 +179,14 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(rows[str(other)], "never")
         self.assertEqual(rows[str(self.repo)], datetime.date.today().isoformat())
 
+    def test_digest_default_root_follows_env(self):
+        root = self.tmp / "devroot"
+        (root / "r").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(root / "r")], env=self.env, check=True)
+        p = subprocess.run([str(BIN), "sweep", "--digest"], env={**self.env, "REVIEW_LOOP_DEV_ROOT": str(root)},
+                           capture_output=True, text=True)
+        self.assertIn(str(root / "r"), p.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,7 @@
 """review-loop sweep: the whole-repo checks no diff scan sees. Report only, no model.
 
 usage: review-loop sweep [--if-due] [--repo DIR]
-       review-loop sweep --digest [ROOT]...        (default roots: ~/Dev and the client roots)
+       review-loop sweep --digest [ROOT]...        (default roots: $REVIEW_LOOP_DEV_ROOT, else ~/Dev, and the client roots)
 
 Checks, each recorded with its own status (ok, findings, skipped, error):
   osv        osv-scanner over the repo's lockfiles; client repos (origin not ours) only with the
@@ -49,6 +49,7 @@ from .tools import SAFE_PATH, ToolError, resolve, write_safely
 DUE_DAYS = 7
 LOCK_STALE_S = 3600
 HOOKS_ALLOW = Path(os.environ.get("REVIEW_LOOP_HOOKS_ALLOW") or Path.home() / ".config/review-loop/hooks-allow.txt")
+DEV_ROOT = Path(os.environ.get("REVIEW_LOOP_DEV_ROOT") or Path.home() / "Dev")
 GLOBAL_HOOKS = str(Path.home() / "Dev/git-config/hooks")
 
 
@@ -427,7 +428,7 @@ def digest(roots: list[Path]) -> str:
 
 def main(argv: list[str]) -> int:
     if "--digest" in argv:
-        roots = [Path(a) for a in argv if a != "--digest"] or [Path.home() / "Dev", *owner.client_roots()]
+        roots = [Path(a) for a in argv if a != "--digest"] or [DEV_ROOT, *owner.client_roots()]
         sys.stdout.write(digest(roots))
         return 0
     repo = argv[argv.index("--repo") + 1] if "--repo" in argv else "."
