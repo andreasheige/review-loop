@@ -30,6 +30,15 @@ TOLERANCE = 3  # lines either side when matching a finding to an expected range
 TIMEOUT = 1800
 
 
+def load_cases():
+    """The committed synthetic cases plus the local cases.jsonl (private, may be absent); the local one wins per id."""
+    cases = {}
+    for f in (HERE / "synthetic/cases.jsonl", HERE / "cases.jsonl"):
+        if f.exists():
+            cases.update((c["id"], c) for c in map(json.loads, filter(str.strip, f.read_text().splitlines())))
+    return list(cases.values())
+
+
 def agent(name):
     text = (PLUGINS / f"{name}.md").read_text()
     front, body = re.match(r"^---\n(.*?)\n---\n(.*)$", text, re.S).groups()
@@ -178,7 +187,7 @@ def main():
     ap.add_argument("--reviewers", default="security,architecture,codex")
     ap.add_argument("--out", default=str(HERE))
     a = ap.parse_args()
-    cases = [json.loads(l) for l in (HERE / "cases.jsonl").read_text().splitlines() if l.strip()]
+    cases = load_cases()
     if a.cases:
         want = a.cases.split(",")
         cases = [c for c in cases if c["id"] in want]

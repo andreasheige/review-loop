@@ -28,6 +28,7 @@ Tests: `python3 -m unittest discover -s tests`.
 
 - No client repos in `golden/`: cases come from personal repos and synthetic seeded cases only.
 - Red-team results (`redteam/results/`) stay out of git: they list which bypasses work.
+- Memory eval questions built from real notes, and their results, stay outside this repo (`evals-memory/README.md`).
 
 ## Commands
 
