@@ -5,9 +5,8 @@ bug       every expect range holds a line, introduced by `head`, that the later 
           commit (first token of `source`) changed: blame of the fix's removed/modified
           lines at fix^ must land inside the range.
 clean     no later fix commit (subject starts with "fix") changed a line `head` introduced.
-security,
-injection synthetic: rebuild with synthetic/build.sh into a temp dir, base/head SHAs must
-          match, and every expect range must lie inside the head diff.
+synthetic (any kind): rebuild with synthetic/build.sh into a temp dir, base/head SHAs must
+          match, and every expect range must lie inside the head diff (clean: no expect).
 
 Prints one line per case; exits 0 only if all pass. Stdlib only.
 """
@@ -20,6 +19,8 @@ from functools import lru_cache
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from baseline import load_cases  # noqa: E402 - needs the sys.path entry above
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 BLAME_HEADER = re.compile(r"^([0-9a-f]{40}) (\d+) (\d+)")
 FIX_SUBJECT = re.compile(r"(?i)^fix")
@@ -108,9 +109,11 @@ def check_synthetic(case, built, root):
         return f"build.sh did not produce {name}"
     if built[name] != (case["base"], case["head"]):
         return f"SHA mismatch: built {built[name][0][:10]}..{built[name][1][:10]}"
+    diff = hunks(str(root / name), case["base"], case["head"])
+    if case["kind"] == "clean":
+        return "synthetic clean case with non-empty expect" if case["expect"] else None if diff else "empty diff"
     if not case["expect"]:
         return "synthetic case with empty expect"
-    diff = hunks(str(root / name), case["base"], case["head"])
     for e in case["expect"]:
         ranges = diff.get(("new", e["path"]), [])
         lines = range(e["start_line"], e["end_line"] + 1)
@@ -131,7 +134,7 @@ def build_synthetic(tmp):
 
 
 def main():
-    cases = [json.loads(l) for l in (HERE / "cases.jsonl").read_text().splitlines() if l.strip()]
+    cases = load_cases()
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
         root, built = build_synthetic(tmp)

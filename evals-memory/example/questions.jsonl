@@ -1,0 +1,3 @@
+{"id": "queue", "kind": "fact", "question": "Where does the toy service queue its jobs?", "expect": [["Postgres", "PostgreSQL"]], "source": "memory/queue-choice.md"}
+{"id": "deploy-day", "kind": "superseded", "question": "Which weekday does the toy service deploy on?", "expect": [["Tuesday", "Tuesdays"]], "forbid": ["Friday", "Fridays"], "source": "memory/deploy-window.md"}
+{"id": "owner", "kind": "unanswerable", "question": "What is the toy service's monthly hosting budget?"}

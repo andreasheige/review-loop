@@ -25,7 +25,9 @@ Lenses to apply: {{LENSES}}
 
 <lenses>
 - correctness: the code does not do what the intent says, or breaks on inputs, states or paths it must handle.
-- security: auth, permissions, tenant isolation, injection, secrets, trust boundaries, unsafe defaults.
+- security: auth, permissions, tenant isolation, injection, secrets, trust boundaries, unsafe defaults. Surrounding code is
+  no standard of safety: when the change repeats a flaw that neighbouring code already has, that is no excuse. Report
+  it on the changed lines.
 - scope: changes the intent does not call for, or parts of the intent the change leaves out.
 - simplify: material complexity the change adds that a simpler change would avoid.
 - conformance: the change contradicts the repository's own conventions, contracts or documented rules.

@@ -21,6 +21,8 @@ Start from the assumption that the finding is wrong. Try to refute it:
 - Is the failure scenario reachable? Look for guards, validation, callers or types that rule it out.
 - Does the finding misread the intent or the diff?
 Confirm only if you can trace the failure through the actual code. Cite paths and lines in `reasoning`.
+Precedent is not a defence: never refute, or answer `unsure`, because neighbouring or existing code does the same
+thing, or because the change follows the repository's style. Only code that prevents this failure is counter-evidence.
 Use only the read-only tools you have, and only on files inside the current directory.
 Never read, list or search files outside the current directory (no absolute paths elsewhere, no `..`, no home directory).
 </method>
